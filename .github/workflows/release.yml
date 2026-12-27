@@ -1,0 +1,71 @@
+# Builds Embercore once for all systems and tries it out on each of them. If the version in Cargo.toml is not published yet,
+# it becomes a release. ./veroeffentlichen.sh raises the version.
+name: Release
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency: release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker run --rm -v "$PWD:/bau" -w /bau debian:13 .github/archiv-bauen.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: embercore
+          path: '*.tar.gz'
+
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        system:
+          - registry.fedoraproject.org/fedora:latest
+          - archlinux:latest
+          - ubuntu:26.04
+          - debian:13
+          - registry.opensuse.org/opensuse/tumbleweed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: embercore
+      - run: docker run --rm -v "$PWD:/embercore:ro" ${{ matrix.system }} /embercore/.github/archiv-pruefen.sh
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8
+        with:
+          name: embercore
+      - name: Publish the version, if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if gh release view "v$version"; then exit; fi
+          before=$(git describe --tags --abbrev=0) || true
+          {
+            echo '**Embercore is made by AI.** Claude, an AI by Anthropic, wrote the code, the tests and these texts. Do not'
+            echo 'assume that a human has checked every line. It can quit your apps, so save your work first.'
+            echo
+            echo "[Installing and updating](https://github.com/$GITHUB_REPOSITORY#installing)"
+            echo
+            [[ -z $before ]] || git log --format='- %s' "$before..HEAD~"
+          } > notes.md
+          gh release create "v$version" embercore-*.tar.gz --target "$GITHUB_SHA" --title "Embercore $version" \
+            --notes-file notes.md

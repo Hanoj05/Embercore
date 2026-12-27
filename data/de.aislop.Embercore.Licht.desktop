@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Embercore Lights
+Comment=Brings back your light colors after login
+Exec=@START@ --light
+Icon=de.aislop.Embercore
+Terminal=false
+NoDisplay=true

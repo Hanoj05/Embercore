@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Embercore
+GenericName=Task Manager
+Comment=See what keeps your computer busy, and quit apps
+Exec=@START@
+Icon=de.aislop.Embercore
+Terminal=false
+StartupNotify=true
+Categories=GNOME;GTK;System;Monitor;
+Keywords=task manager;processes;system monitor;cpu;memory;gpu;fans;rgb;btop;
